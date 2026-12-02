@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>SecondBall</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<a class="skip" href="#replay">Skip to turnover replay</a>
+<header><div class="wrap mast"><a href="#top" class="brand"><i class="brand-mark" aria-hidden="true"></i>SecondBall</a>
+<nav aria-label="Report sections"><a href="#replay">Turnover replay</a><a href="#results">Match results</a><a href="#run">Run details</a></nav></div></header>
+<main id="top" class="wrap">
+<div class="hero"><div><h1>Five seconds to win it back</h1><p>What changes when the forecast includes players outside the camera view?<br class="wide"> Pick a turnover to see the two forecasts at the loss.</p></div>
+<aside class="scope"><strong id="scope"></strong><p id="scope-note"></p></aside></div>
+<section id="replay" aria-labelledby="replay-h">
+<div class="section-head"><h2 id="replay-h">Turnover replay</h2><span class="rule"></span></div>
+<div class="pickers"><label>Match<select aria-label="Match" id="match"></select></label><label>Turnover<select aria-label="Turnover" id="turn"></select></label>
+<div class="turn-step"><button id="prev-turn" aria-label="Previous turnover" title="Previous turnover">←</button><button id="next-turn" aria-label="Next turnover" title="Next turnover">→</button></div></div>
+<p id="empty" class="notice" hidden></p><p id="no-example" class="notice" hidden>No audited Auckland regain met the replay rule in this run.</p>
+<div id="episode">
+<div class="at-loss"><div><h3>At the loss</h3><p id="question"></p></div><div class="change"><small>Change with estimates</small><strong id="change"></strong></div></div>
+<div class="boards">
+<div class="board"><div class="board-heading"><h4>Detected players</h4><div><small>Chance of a regain</small><strong id="p-detected"></strong></div></div>
+<canvas id="pitch-detected" role="img" aria-label="Detected players"></canvas></div>
+<div class="board"><div class="board-heading"><h4>Detected and estimated players</h4><div><small>Chance of a regain</small><strong id="p-augmented"></strong></div></div>
+<canvas id="pitch-augmented" role="img" aria-label="Detected and estimated players"></canvas></div>
+</div>
+<div class="legend"><span><i class="player home"></i><b id="home-name"></b> (dot)</span><span><i class="player away"></i><b id="away-name"></b> (bar)</span><span><i class="player estimated"></i>Estimated player</span><span><i class="ball"></i>Ball</span><span><i class="footprint"></i>Camera view</span></div>
+<p class="legend-note">Hollow circles mark estimated positions.</p><p id="frame-note" class="note" hidden></p>
+<div class="transport"><button id="play" class="play">Play replay</button><button id="prev-frame" aria-label="Previous frame" title="Previous frame">‹</button>
+<button id="next-frame" aria-label="Next frame" title="Next frame">›</button>
+<div class="timeline"><label for="scrub">Time from possession loss</label><input id="scrub" type="range" value="0" min="0" max="50"><div class="endpoints"><span>Possession lost</span><span>Five-second mark</span></div></div><output id="elapsed" for="scrub"></output></div>
+<p class="note">Both forecasts were made at the loss. Moving the replay shows what happened next.</p>
+<div class="outcome"><div><h3>What happened</h3><p id="outcome"></p></div><div class="counts"><span><strong id="n-detected"></strong> Detected players</span><span><strong id="n-estimated"></strong> Estimated players</span></div></div>
+<p id="episode-note" class="note" hidden></p><p id="summary" class="sr" aria-live="polite"></p></div></section>
+<section id="results" aria-labelledby="results-h"><div class="section-head"><h2 id="results-h">Match results</h2><span class="rule"></span><small id="results-scope"></small></div>
+<h3 class="question">Did the estimates improve the forecast?</h3><p id="finding" class="finding"></p><p>Each row compares the two forecasts on the same turnovers. A negative change in error means the forecasts with estimates scored better.</p>
+<p id="split-note" class="note" hidden></p>
+<div class="filters"><label>Breakdown<select aria-label="Breakdown" id="group"><option value="overall">All turnovers</option><option value="match">By match</option><option value="visibility">By player visibility</option><option value="coverage">By camera coverage near the ball</option></select></label>
+<label>Score<select aria-label="Score" id="metric"><option value="log_loss">Log loss</option><option value="brier">Brier score</option></select></label></div>
+<p id="group-note" class="note"></p><div id="score-table"></div><p id="metric-note" class="note"></p>
+<h3 class="subhead">How often did the forecast come true?</h3><p>Group similar forecasts together. Compare the average chance of a regain with the share of turnovers that ended in one.</p><div id="calibration"></div>
+<details><summary>Which turnovers were left out?</summary><div id="excluded"></div></details>
+<details><summary>Check on clubs left out of training</summary><div id="sensitivity"></div></details></section>
+<section id="run" aria-labelledby="run-h"><div class="section-head"><h2 id="run-h">Run details</h2><span class="rule"></span></div>
+<dl id="run-fields"></dl><p id="credit"></p><p class="note" id="limits">The tracking file contains the provider’s estimates. Their true off-camera positions are unknown. We use frames through the loss to make each forecast. The file does not tell us whether the provider used later frames to estimate a position. A regain records who won the ball back. Its cause remains open.</p>
+<div class="exports"><a href="turnovers.csv" download>Download turnover CSV</a><a href="run.json">Open run record</a><a href="audit.json">Open match audit</a></div></section>
+</main>
+<script type="application/json" id="report-data">/*DATA*/</script>
+<script>/*SCRIPT*/</script></body></html>

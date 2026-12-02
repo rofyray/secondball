@@ -1,0 +1,30 @@
+.DS_Store
+.venv*/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.local/
+matches/
+runs/
+
+# Local outputs in the published walkthrough.
+sample-report/
+auckland-audit/
+match-audit/
+development/
+final-results/
+rebuilt-report/
+
+# Native exports, regenerated figure and local run products.
+/auckland-replay.svg
+*_tracking_extrapolated.jsonl*
+*_dynamic_events.csv
+*_phases_of_play.csv
+*_match.json
+
+# Temporary workspaces and advisory locks created by the local CLI.
+.secondball-*/
+.*.lock

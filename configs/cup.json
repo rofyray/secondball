@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "seed": 41,
+  "holdout": ["2007448", "2006229"],
+  "sensitivity_match": "1925299",
+  "sensitivity_exclude": ["1874553"],
+  "radius_m": 10.0,
+  "min_bin": 20,
+  "family_margin": 0.005,
+  "finding_margin": 0.005
+}

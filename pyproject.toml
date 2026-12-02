@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secondball"
+version = "0.1.0"
+description = "Compare five-second regain forecasts with and without estimated player positions."
+license = "MIT"
+license-files = ["LICENSE.md"]
+requires-python = ">=3.11,<3.15"
+dependencies = ["scikit-learn>=1.5,<2", "shapely>=2,<3", "scipy>=1.11,<2", "numpy>=1.26,<3"]
+
+[project.scripts]
+secondball = "secondball.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["secondball"]
+namespaces = false
+
+[tool.setuptools.package-data]
+secondball = ["assets/report.html", "assets/report.css", "assets/report.js"]
