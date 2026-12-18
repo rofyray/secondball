@@ -1071,3 +1071,9 @@ button:disabled, select:disabled, input:disabled { opacity: 0.4; cursor: default
 }
 .wordmark { letter-spacing: -0.5px; }
 .section-title { letter-spacing: 0; }
+
+/* Logo beside the wordmark */
+.report-header-inner { grid-template-columns: auto 1fr; }
+.wordmark { display: flex; align-items: center; gap: 10px; }
+.wordmark-logo { flex: none; }
+@media (max-width: 960px) { .report-header-inner { grid-template-columns: 1fr; } }
