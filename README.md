@@ -1,4 +1,9 @@
-# SecondBall
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/logo-wordmark-on-dark.svg">
+    <img src="media/logo-wordmark.svg" alt="SecondBall" width="340">
+  </picture>
+</h1>
 
 A team loses the ball. The camera follows the next touch. Some of the players close enough to win it back may already be out of shot.
 
