@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -84,7 +85,9 @@ def test_existing_native_reports_offline(chrome, tmp_path):
                     if record["n"]:
                         delta = record[metric]["delta"]
                         expected_delta = f"{delta:+.5f}" if delta else "0.00000"
-                        assert cells[-1] == expected_delta
+                        assert cells[6] == expected_delta
+                        if record["n"] > 1:
+                            assert re.fullmatch(r"±\d\.\d{5}", cells[7])
         calibration = page.locator("#calibration tbody tr")
         expect(calibration).to_have_count(len(results["calibration"]))
         assert [int(s) for s in calibration.locator("td:last-child").all_text_contents()] == [r["n"] for r in results["calibration"]]

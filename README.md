@@ -49,7 +49,7 @@ The clock starts when the opponent takes possession in live play. A regain on th
 
 ## What the matches showed
 
-Adding estimated positions lowered pooled log loss from **0.5904 to 0.5615** on 359 turnovers in two reserved matches. Both matches moved the same way. The Perth change is smaller than its sampling error of about 0.015, so most of the evidence comes from one game. We kept 63 additional losses in the export with an unresolved outcome. The location-only baseline scored 0.6740. Lower log loss is better.
+Adding estimated positions lowered pooled log loss from **0.5904 to 0.5615** on 359 turnovers in two reserved matches. Both matches moved the same way. The pooled change is about 2.5 times its sampling error of 0.011. The Perth change is smaller than its own sampling error of 0.015, so most of the evidence comes from one game. We kept 63 additional losses in the export with an unresolved outcome. The location-only baseline scored 0.6740. Lower log loss is better.
 
 | Reserved match | Paired turnovers | Regains | Detected log loss | With estimates | Change |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -61,9 +61,11 @@ On 18 development matches, regularized logistic regression beat shallow boosted 
 
 All four clubs also played in development, including the reverse Brisbane vs Perth fixture. Eight development fixtures took place after the earlier reserved game. The camera covered at least three quarters of the 10-metre area around the ball at 348 of the 359 scored losses. These matches offer little evidence about turnovers with poor coverage near the ball.
 
+As an exploratory check on the development matches, the gain did not grow when fewer players were visible. With a quarter to half of the players detected (335 losses), the change was −0.0002 with a sampling error of 0.016.
+
 ![Two pitches at Auckland’s possession loss, with 9 detected players on the left and 13 additional estimated positions on the right.](media/auckland-replay.svg)
 
-Auckland FC vs Newcastle Jets, first period, 00:27.6. Adding estimated positions moved the forecast from 34.1% to 36.5%. Auckland won the ball back four seconds later. This example was the first audited regain with usable coverage and an estimate at the loss.
+Auckland FC vs Newcastle Jets, first period, 00:27.6. Adding estimated positions moved the forecast from 34.1% to 36.5%. Auckland won the ball back four seconds later. This example was the first audited regain with usable coverage and an estimate at the loss. Its shift is smaller than most. Across the 359 scored losses the two forecasts differed by a median of 6.1 points, and estimates lowered the forecast (212 losses) more often than they raised it (147).
 
 ## What a coach can take from this
 

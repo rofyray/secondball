@@ -121,6 +121,7 @@
     byId("next-turn").disabled = index < 0 || index >= session.rows.length - 1;
     byId("episode").hidden = !r;
     note("empty", r ? "" : "No verified live-ball turnovers in this match. Review the possession and frame checks under Run details.");
+    if (!r) showGaps();
     if (!r) return;
     text("question", team(m,r.loss_team_id) + " lost the ball to " + team(m,r.gain_team_id) + ".");
     mark("change",deltaText(r),/\d+\.\d/); text("p-detected",percent(r.p_detected)); text("p-augmented",percent(r.p_augmented));
@@ -132,6 +133,7 @@
     note("episode-note",notices.join(" "));
     const summary = fixture(m) + ", period " + r.period + ", " + clock(r.t0_seconds) + ". " + team(m,r.loss_team_id) + " lost possession. Detected players: " + r.n_detected + ". Estimated players: " + r.n_estimated + ". Chance of a regain with detected players: " + percent(r.p_detected) + ". With estimates: " + percent(r.p_augmented) + ". " + outcome(r,m);
     text("summary",summary);
+    showGaps();
     session.frames = new Map(); session.cursor = 0; session.load = "loading";
     drawFrame();
     try {
@@ -348,6 +350,53 @@
     plot("cal-plot",{height:340,x:[0,1],y:[0,1],xTicks:ticks,yTicks:ticks,diagonal:true,lines,
       label:"Average forecast on the horizontal axis against the actual regain rate on the vertical axis, for each forecast range. Larger points cover more turnovers. The table lists every value."});
   }
+  const error=(r,arm,metric)=>{
+    const p=number(r["p_"+arm]), y=number(r.outcome);
+    return metric==="log_loss" ? -Math.log(Math.max(y===1?p:1-p,1e-15)) : (p-y)**2;
+  };
+  const quarter=value=>Number.isFinite(number(value)) ? Math.min(Math.floor(number(value)*4),3) : 4;
+  // Standard error of the mean paired change. Shown only when the rows reproduce the saved group.
+  function samplingError(group, g, index, metric) {
+    const key=group==="visibility"?"visibility_fraction":"local_coverage_fraction";
+    const list=group==="overall"?paired:group==="match"?paired.filter(r=>String(r.match_id)===String(g.label)):paired.filter(r=>quarter(r[key])===index);
+    if (list.length!==g.n || list.length<2) return "Unavailable";
+    const changes=list.map(r=>error(r,"augmented",metric)-error(r,"detected",metric));
+    const mean=changes.reduce((a,b)=>a+b,0)/changes.length;
+    if (Math.abs(mean-number(g[metric]?.delta))>1e-6) return "Unavailable";
+    const variance=changes.reduce((a,b)=>a+(b-mean)**2,0)/(changes.length-1);
+    return "±"+Math.sqrt(variance/changes.length).toFixed(5);
+  }
+  // How far the forecast moved at each paired turnover, with the selected turnover marked.
+  function showGaps() {
+    const gaps=paired.map(r=>number(r.delta_pp)).filter(Number.isFinite);
+    byId("gaps").hidden=!gaps.length;
+    if (!gaps.length) return;
+    const sizes=gaps.map(Math.abs).sort((a,b)=>a-b), half=sizes.length>>1;
+    const median=sizes.length%2?sizes[half]:(sizes[half-1]+sizes[half])/2;
+    const lower=gaps.filter(v=>v<0).length, higher=gaps.filter(v=>v>0).length;
+    text("gap-lead","The two forecasts differed by a median of "+median.toFixed(1)+" percentage points across "+gaps.length+" paired turnovers. Estimates lowered the forecast in "+lower+" and raised it in "+higher+".");
+    const large=paired.filter(r=>Math.abs(number(r.delta_pp))>=10), toward=large.filter(r=>(number(r.delta_pp)>0)===(number(r.outcome)===1)).length;
+    text("gap-note","A larger change does not mean a better forecast."+(large.length?" Of the "+large.length+" turnovers that moved 10 points or more, "+toward+" moved toward what happened.":""));
+    const width=5, limit=Math.max(10,Math.ceil(sizes[sizes.length-1]/width)*width), counts=new Array(2*limit/width).fill(0);
+    for (const v of gaps) counts[Math.min(counts.length-1,Math.floor((v+limit)/width))]++;
+    const W=1000, H=230, box={l:46,r:14,t:12,b:42}, top=Math.max(...counts);
+    const px=v=>box.l+(v+limit)/(2*limit)*(W-box.l-box.r), py=c=>H-box.b-c/top*(H-box.t-box.b);
+    const chosen=session.row && paired.includes(session.row) ? number(session.row.delta_pp) : NaN;
+    const svg=draw("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Histogram of the change in the forecast with estimates, in percentage points, for "+gaps.length+" paired turnovers. Median size "+median.toFixed(1)+" points."+(Number.isFinite(chosen)?" The selected turnover changed by "+chosen.toFixed(1)+" points.":"")});
+    for (const c of [0,top/2,top]) {
+      draw("line",{x1:box.l,x2:W-box.r,y1:py(c),y2:py(c),stroke:"#fafafa","stroke-width":1},svg);
+      draw("text",{x:box.l-8,y:py(c)+4,"text-anchor":"end"},svg).textContent=Math.round(c);
+    }
+    counts.forEach((c,i)=>{
+      if (c) draw("rect",{x:px(i*width-limit)+1,y:py(c),width:px(width-limit)-px(-limit)-2,height:py(0)-py(c),fill:"#285e80"},svg);
+    });
+    const gap=limit>40?20:10;
+    for (let v=-Math.floor(limit/gap)*gap;v<=limit;v+=gap) draw("text",{x:px(v),y:H-24,"text-anchor":"middle"},svg).textContent=(v>0?"+":v<0?"−":"")+Math.abs(v);
+    draw("text",{x:px(0),y:H-6,"text-anchor":"middle"},svg).textContent="Change with estimates, percentage points";
+    draw("line",{x1:px(0),x2:px(0),y1:box.t,y2:py(0),stroke:"#bbbbbb","stroke-width":1},svg);
+    if (Number.isFinite(chosen)) draw("line",{x1:px(chosen),x2:px(chosen),y1:box.t,y2:py(0),stroke:"#191b18","stroke-width":1.5,"stroke-dasharray":"4 3"},svg);
+    byId("gap-plot").replaceChildren(svg);
+  }
   const groups=results.groups || {};
   const all=groups.overall?.[0];
   const support=Number(meta.config?.min_bin || 0);
@@ -355,17 +404,17 @@
     const group=byId("group").value, metric=byId("metric").value;
     const groupRows=groups[group] || [];
     const labels={overall:"Match",match:"Match",visibility:"Player visibility",coverage:"Camera coverage near the ball"};
-    const records=groupRows.map(g=>{
+    const records=groupRows.map((g,index)=>{
       let label=String(g.label);
       if (group==="overall") label="All scored turnovers";
       else if (group==="match" && matches[label]) label=fixture(matches[label]);
       if (group==="coverage" && /unavailable|unknown|missing/i.test(label)) label="Camera coverage unavailable";
       if (group==="visibility" && /unavailable|unknown|missing/i.test(label)) label="Player visibility unavailable";
       const metrics=g[metric] || {};
-      return [label,g.n,g.regains,score(metrics.location),score(metrics.detected),score(metrics.augmented),signed(metrics.delta)];
+      return [label,g.n,g.regains,score(metrics.location),score(metrics.detected),score(metrics.augmented),signed(metrics.delta),samplingError(group,g,index,metric)];
     });
     table("score-table","Paired forecasts by "+labels[group].toLowerCase(),
-      [labels[group],"Paired turnovers","Regains","Location only","Detected players","With estimates","Change in error"],records,
+      [labels[group],"Paired turnovers","Regains","Location only","Detected players","With estimates","Change in error","Sampling error"],records,
       "No turnovers have both forecasts and a verified outcome. Review the exclusions below.","data-table",[5,6]);
     showCharts();
     const notes=[];
@@ -377,8 +426,9 @@
     }
     if (["visibility","coverage"].includes(group) && groupRows.some(g=>g.n>0 && g.n<support)) notes.push("Few turnovers in this group. Read its count alongside the score.");
     if (groupRows.some(g=>g.n===0)) notes.push("No scored turnovers in this range.");
+    if (meta.kind==="development" && group!=="overall") notes.push("Exploratory: these matches were also used to choose the model settings.");
     note("group-note",notes.join(" "));
-    text("metric-note",(metric==="log_loss"?"Log loss penalizes a confident forecast heavily when the opposite outcome occurs. Lower is better.":"Brier score is the average squared gap between the forecast and the outcome, coded as 1 for a regain and 0 otherwise. Lower is better.")+" Error with estimates minus error with detected players, in score units.");
+    text("metric-note",(metric==="log_loss"?"Log loss penalizes a confident forecast heavily when the opposite outcome occurs. Lower is better.":"Brier score is the average squared gap between the forecast and the outcome, coded as 1 for a regain and 0 otherwise. Lower is better.")+" Error with estimates minus error with detected players, in score units. Sampling error is one standard error of that change, treating turnovers as independent. A change smaller than about twice its sampling error could be chance.");
   }
   const arms={location:"Location only",detected:"Detected players",augmented:"With estimates"};
   byId("metric").onchange=showScores;byId("group").onchange=showScores;showScores();
