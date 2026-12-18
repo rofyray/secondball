@@ -44,7 +44,7 @@ The clock starts when the opponent takes possession in live play. A regain on th
 
 ## What the matches showed
 
-Adding estimated positions lowered pooled log loss from **0.5904 to 0.5615** on 359 turnovers in two reserved matches. Both matches improved. We kept 63 additional losses in the export with an unresolved outcome. The location-only baseline scored 0.6740. Lower log loss is better.
+Adding estimated positions lowered pooled log loss from **0.5904 to 0.5615** on 359 turnovers in two reserved matches. Both matches moved the same way. The Perth change is smaller than its sampling error of about 0.015, so most of the evidence comes from one game. We kept 63 additional losses in the export with an unresolved outcome. The location-only baseline scored 0.6740. Lower log loss is better.
 
 | Reserved match | Paired turnovers | Regains | Detected log loss | With estimates | Change |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,6 +59,21 @@ All four clubs also played in development, including the reverse Brisbane vs Per
 ![Two pitches at Auckland’s possession loss, with 9 detected players on the left and 13 additional estimated positions on the right.](media/auckland-replay.svg)
 
 Auckland FC vs Newcastle Jets, first period, 00:27.6. Adding estimated positions moved the forecast from 34.1% to 36.5%. Auckland won the ball back four seconds later. This example was the first audited regain with usable coverage and an estimate at the loss.
+
+## What a coach can take from this
+
+Use the replay to see how much a forecast depends on players out of shot. Read the results at the level of camera coverage that resembles your own matches. Where only a few turnovers qualify, the report shows how little evidence there is.
+
+## Use your own data
+
+Another tracking provider can supply the same frame, possession and position-source fields. The [adapter guide](docs/adapter.md) lists them and explains the turnover CSV. The [method notes](docs/method.md) give the label, the features, the model selection rule and the thresholds behind each finding.
+
+```sh
+uv sync --frozen --python 3.13.7 --group test
+python -m pytest
+```
+
+Browser tests use a local Chrome or Chromium. Tests that need the Cup files or the saved real runs skip when those are absent.
 
 ## Data and credit
 
