@@ -48,12 +48,25 @@ def audit(args):
             records.append(record)
             status = "Eligible for this split" if record["eligible"] else "Excluded"
             notes = " ".join(record.get("reasons", []))
-            print(f"{mid}: {status}. {notes}".rstrip(), flush=True)
+            names = record.get("team_names") or {}
+            teams = [names.get(str(record.get(side))) for side in ("home", "away")]
+            fixture = f" ({teams[0]} vs {teams[1]})" if all(teams) else ""
+            print(f"{mid}{fixture}: {status}. {notes}".rstrip(), flush=True)
         save(stage/"audit.json",{"schema_version":1,"matches":records})
     n = sum(r["eligible"] for r in records)
     print(f"Match audit saved to {args.out/'audit.json'}. Eligible matches: {n} of {len(keys)}.")
     if not n:
         raise ValueError(f"No files qualified. Review {args.out/'audit.json'}.")
+
+
+def saved_run(path):
+    """Fail with one recovery message when a saved run cannot be opened."""
+    try:
+        if "outputs" in read(path/"run.json"):
+            return
+    except (OSError, ValueError):
+        pass
+    raise ValueError(f"Could not read the saved run at {path}. Check that its manifest and listed outputs are present.")
 
 
 def main(argv=None):
@@ -66,7 +79,10 @@ def main(argv=None):
         if args.command=="demo":
             workflow.demo(args.out)
             print(f"Sample report ready. Open {args.out/'report.html'}. The players and outcomes in this example are synthetic.")
+            print(f"Turnover rows: {args.out/'turnovers.csv'}. Run details: {args.out/'run.json'}.")
+            return 0
         elif args.command=="report":
+            saved_run(args.run)
             workflow.rebuild(args.run,args.out)
         else:
             if args.command=="final" and not (args.run/"freeze.json").is_file():
@@ -83,7 +99,12 @@ def main(argv=None):
                 print(f"Final comparison saved to {args.out}. Paired turnovers: {read(args.out/'results.json')['groups']['overall'][0]['n']}.")
         print(f"Open {args.out/'report.html'}. Turnover rows: {args.out/'turnovers.csv'}. Run details: {args.out/'run.json'}.")
     except PermissionError as error:
-        print(f"Cannot access {error.filename}. Check folder permissions, then retry.", file=sys.stderr)
+        blocked = Path(error.filename or args.out).absolute()
+        target = args.out.absolute()
+        if blocked.parent == target.parent or target in blocked.parents:
+            print(f"Could not save {target.name} in {target.parent}. Check free space and write permission, then retry.", file=sys.stderr)
+        else:
+            print(f"Cannot access {blocked}. Check folder permissions, then retry.", file=sys.stderr)
         return 1
     except (OSError,ValueError,KeyError,TypeError) as error:
         print(f"SecondBall: {error}",file=sys.stderr)

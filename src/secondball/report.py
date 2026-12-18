@@ -37,8 +37,12 @@ def render(out: Path, manifest: dict, rows: list[dict], replays: Mapping, result
     keys = ("kind", "family", "run_id", "config", "matches", "example_turnover_id",
             "split", "provider", "excluded_matches")
     meta = {k: manifest[k] for k in keys if k in manifest}
+    # The unseen-club check names a development match that the final manifest's matches omit.
+    checked = (manifest.get("audit") or {}).get(str((results.get("sensitivity") or {}).get("validation_match")))
+    if checked and checked.get("team_names"):
+        meta["sensitivity_match"] = {k: checked[k] for k in ("home", "away")} | {"names": checked["team_names"]}
     data = {"meta": meta, "rows": rows, "chunks": chunks, "results": results}
     template = assets.joinpath("report.html").read_text(encoding="utf-8")
-    for token, filename in (("/*STYLE*/", "report.css"), ("/*SCRIPT*/", "report.js")):
+    for token, filename in (("/*FONTS*/", "fonts.css"), ("/*STYLE*/", "report.css"), ("/*SCRIPT*/", "report.js")):
         template = template.replace(token, assets.joinpath(filename).read_text(encoding="utf-8"))
     (out / "report.html").write_text(template.replace("/*DATA*/", _json(data)), encoding="utf-8")

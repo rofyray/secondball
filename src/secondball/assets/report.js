@@ -31,11 +31,26 @@
     perMatch.get(key).push(r);
   }
   const option = (value,label) => new Option(label,value);
+  const paired = rows.filter(r => r.paired_score_eligible === true || r.paired_score_eligible === 1);
+  // Show the value with its first figure highlighted. The text content stays the same.
+  function mark(id, value, pattern) {
+    const host = byId(id), found = pattern.exec(String(value));
+    host.replaceChildren();
+    if (!found) { host.textContent = value; return; }
+    const figure = document.createElement("span");
+    figure.className = "hl"; figure.textContent = found[0];
+    host.append(value.slice(0,found.index), figure, value.slice(found.index + found[0].length));
+  }
+  function setPlaying(on) {
+    const label = on ? "Pause replay" : "Play replay";
+    byId("play").setAttribute("aria-label",label); byId("play").title = label;
+    byId("play").toggleAttribute("data-playing",on);
+  }
   const session = {match:blank, rows:[], row:null, frames:new Map(), cursor:0, timer:null, generation:0, load:"ready"};
   const kinds = {
     synthetic:["Synthetic example","These positions and outcomes come from an invented match sequence. Use the example to try the replay."],
     development:["Development matches","Each forecast shown here comes from a model fitted on other matches."],
-    final:["Final comparison","The model settings were frozen before these matches were scored."],
+    final:["Reserved matches","The model settings were frozen before these matches were scored."],
   };
   const [scope,scopeNote] = kinds[meta.kind] || ["Match results",""];
   text("scope",scope); text("scope-note",scopeNote); text("results-scope",scope);
@@ -43,7 +58,7 @@
   function stop() {
     if (session.timer !== null) window.clearInterval(session.timer);
     session.timer = null;
-    text("play","Play replay");
+    setPlaying(false);
   }
 
   // A classic sibling script works from file:// without a file server or CORS.
@@ -88,11 +103,12 @@
     stop();
     byId("match").value = String(matchId);
     const m = matches[matchId] || {...blank,home:matchId};
-    session.match = m; session.rows = perMatch.get(String(matchId)) || [];
+    session.match = m; session.matchId = String(matchId); session.rows = perMatch.get(String(matchId)) || [];
     const choices = session.rows.map(r => option(r.turnover_id,"Period " + r.period + " " + clock(r.t0_seconds) + " (" + team(m,r.loss_team_id) + " lost possession)"));
     byId("turn").replaceChildren(...choices);
     byId("turn").disabled = !choices.length;
     if (desiredTurn && session.rows.some(r=>r.turnover_id===desiredTurn)) byId("turn").value = desiredTurn;
+    showCharts();
     showTurn();
   }
   async function showTurn() {
@@ -106,10 +122,10 @@
     byId("episode").hidden = !r;
     note("empty", r ? "" : "No verified live-ball turnovers in this match. Review the possession and frame checks under Run details.");
     if (!r) return;
-    text("question", team(m,r.loss_team_id) + " lost the ball to " + team(m,r.gain_team_id) + ". What was the chance of winning it back within five seconds?");
-    text("change",deltaText(r)); text("p-detected",percent(r.p_detected)); text("p-augmented",percent(r.p_augmented));
+    text("question", team(m,r.loss_team_id) + " lost the ball to " + team(m,r.gain_team_id) + ".");
+    mark("change",deltaText(r),/\d+\.\d/); text("p-detected",percent(r.p_detected)); text("p-augmented",percent(r.p_augmented));
     text("n-detected",r.n_detected ?? "Unavailable"); text("n-estimated",r.n_estimated ?? "Unavailable");
-    text("home-name",team(m,m.home)); text("away-name",team(m,m.away)); text("outcome",outcome(r,m));
+    text("home-name",team(m,m.home)); text("away-name",team(m,m.away)); mark("outcome",outcome(r,m),/\d+\.\d seconds/);
     const notices = [];
     if (number(r.n_estimated) === 0) notices.push("No usable estimated positions at the loss.");
     if (!Number.isFinite(number(r.p_detected)) || !Number.isFinite(number(r.p_augmented))) notices.push("Forecast unavailable. " + reason(r.forecast_reason || "no_prediction"));
@@ -143,39 +159,36 @@
     const left=-length/2, right=length/2, top=-width/2, bottom=width/2;
     ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,w,h);
     ctx.setTransform(scale,0,0,scale,w/2,h/2);
-    ctx.fillStyle="#306345";ctx.fillRect(left,top,length,width);
-    for (let stripe=0;stripe<10;stripe+=2) {
-      ctx.fillStyle="#356d4c";ctx.fillRect(left+stripe*length/10,top,length/10,width);
-    }
+    const line=augmented?"#e5f1de":"#edf4e6";
     // Project native centred XY to the screen, with positive Y towards the top.
     ctx.save();ctx.beginPath();ctx.rect(left,top,length,width);ctx.clip();
     if (frame?.polygon?.length>=3) {
       ctx.beginPath();frame.polygon.forEach(([x,y],i)=>i?ctx.lineTo(x,-y):ctx.moveTo(x,-y));
-      ctx.closePath();ctx.fillStyle="rgba(216,238,184,.12)";ctx.fill();
-      ctx.strokeStyle="rgba(227,244,209,.75)";ctx.lineWidth=.23;ctx.setLineDash([1,1]);ctx.stroke();ctx.setLineDash([]);
+      ctx.closePath();ctx.fillStyle="rgba(255,255,255,.16)";ctx.fill();
+      ctx.strokeStyle="#191b18";ctx.lineWidth=.22;ctx.setLineDash([1,.8]);ctx.stroke();ctx.setLineDash([]);
     }
-    ctx.strokeStyle="rgba(221,237,213,.84)";ctx.lineWidth=.24;
+    ctx.strokeStyle=line;ctx.lineWidth=.3;
     ctx.strokeRect(left+.12,top+.12,length-.24,width-.24);
     ctx.beginPath();ctx.moveTo(0,top);ctx.lineTo(0,bottom);ctx.stroke();
     ctx.beginPath();ctx.arc(0,0,9.15,0,2*Math.PI);ctx.stroke();
     for (const side of [-1,1]) {
       const end=side*length/2;
       for (const [depth,span] of [[16.5,40.32],[5.5,18.32]]) ctx.strokeRect(end,-span/2,-side*depth,span);
-      ctx.beginPath();ctx.arc(end-side*11,0,.3,0,2*Math.PI);ctx.fillStyle="#c9d9c1";ctx.fill();
+      ctx.beginPath();ctx.arc(end-side*11,0,.3,0,2*Math.PI);ctx.fillStyle=line;ctx.fill();
     }
     ctx.beginPath();ctx.arc(0,0,.32,0,2*Math.PI);ctx.fill();
     for (const [,id,x,y,detected] of frame?.players || []) {
       if (!Number.isFinite(x) || !Number.isFinite(y) || (detected !== true && !(augmented && detected === false))) continue;
       const home=String(id)===String(m.home), away=String(id)===String(m.away);
-      const color=home?"#d9f288":away?"#ffc994":"#eee";
-      ctx.beginPath();ctx.arc(x,-y,1.13,0,2*Math.PI);
-      ctx.fillStyle=detected?color:"#254636";ctx.fill();ctx.lineWidth=detected ? .22 : .38;ctx.strokeStyle=detected?"#18382a":color;ctx.stroke();
-      ctx.fillStyle=detected?"#243b2a":color;
-      if (home) {ctx.beginPath();ctx.arc(x,-y,.27,0,2*Math.PI);ctx.fill();}
-      else if (away) ctx.fillRect(x-.15,-y-.47,.3,.94);
+      const color=home?"#00512d":away?"#d72020":"#555555";
+      ctx.beginPath();ctx.arc(x,-y,detected?1.2:1.1,0,2*Math.PI);
+      ctx.fillStyle=detected?color:"#ffffff";ctx.fill();ctx.lineWidth=detected ? .2 : .36;ctx.strokeStyle=detected?"#ffffff":color;ctx.stroke();
+      ctx.fillStyle=detected?"#ffffff":color;
+      if (home) {ctx.beginPath();ctx.arc(x,-y,.36,0,2*Math.PI);ctx.fill();}
+      else if (away) ctx.fillRect(x-.6,-y-.17,1.2,.34);
     }
     if (frame?.ball?.every(Number.isFinite)) {
-      ctx.beginPath();ctx.arc(frame.ball[0],-frame.ball[1],.74,0,2*Math.PI);ctx.fillStyle="white";ctx.fill();ctx.lineWidth=.29;ctx.strokeStyle="#132319";ctx.stroke();
+      ctx.beginPath();ctx.arc(frame.ball[0],-frame.ball[1],.74,0,2*Math.PI);ctx.fillStyle="#191b18";ctx.fill();ctx.lineWidth=.24;ctx.strokeStyle="#ffffff";ctx.stroke();
     }
     ctx.restore();
     canvas.setAttribute("aria-label",(augmented?"Detected and estimated players at ":"Detected players at ")+clock(r.t0_seconds+session.cursor/m.hz));
@@ -218,7 +231,7 @@
   byId("play").onclick=()=>{
     if (session.timer!==null) {stop();return;}
     if (session.cursor===frameRange()) seek(0);
-    text("play","Pause replay");
+    setPlaying(true);
     session.timer=window.setInterval(()=>seek(session.cursor+1),1000/session.match.hz);
   };
   byId("prev-frame").onclick=()=>{stop();seek(session.cursor-1);};
@@ -231,12 +244,12 @@
   }
   window.addEventListener("resize",drawFrame);
   document.addEventListener("visibilitychange",()=>{if(document.hidden) stop();});
-  function table(hostId, caption, headers, records, emptyMessage) {
+  function table(hostId, caption, headers, records, emptyMessage, style, marked) {
     const host=byId(hostId); host.replaceChildren();
     if (!records.length) {host.textContent=emptyMessage;return;}
-    const scroll=document.createElement("div");scroll.className="table-scroll";
+    const scroll=document.createElement("div");scroll.className="table-wrap";
     scroll.setAttribute("role","region");scroll.setAttribute("aria-label",caption);scroll.tabIndex=0;
-    const tab=document.createElement("table");tab.setAttribute("aria-label",caption);
+    const tab=document.createElement("table");tab.setAttribute("aria-label",caption);tab.className=style || "data-table";
     const head=tab.createTHead().insertRow();
     for (const label of headers) {
       const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);
@@ -244,9 +257,96 @@
     const body=tab.createTBody();
     for (const record of records) {
       const tr=body.insertRow();
-      for (const value of record) tr.insertCell().textContent=value ?? "Unavailable";
+      record.forEach((value,column)=>{
+        const cell=tr.insertCell(), shown=value ?? "Unavailable";
+        if (!marked?.includes(column) || !/\d/.test(shown)) {cell.textContent=shown;return;}
+        const figure=document.createElement("span");figure.className="hl";figure.textContent=shown;cell.append(figure);
+      });
     }
     scroll.append(tab);host.append(scroll);
+  }
+  const SVG="http://www.w3.org/2000/svg";
+  const draw=(name,attrs,parent)=>{
+    const node=document.createElementNS(SVG,name);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    parent?.append(node);return node;
+  };
+  const inks={detected:["#2c7bb8","#285e80"],augmented:["#1f9e6a","#1e9e6a"]};
+  // One chart frame for the running error lines and the calibration lines.
+  function plot(hostId, spec) {
+    const host=byId(hostId), W=560, H=spec.height, box={l:46,r:14,t:10,b:24};
+    const [x0,x1]=spec.x, [y0,y1]=spec.y;
+    const px=v=>box.l+(v-x0)/((x1-x0) || 1)*(W-box.l-box.r), py=v=>H-box.b-(v-y0)/((y1-y0) || 1)*(H-box.t-box.b);
+    const svg=draw("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":spec.label});
+    for (const [value,label] of spec.yTicks) {
+      draw("line",{x1:box.l,x2:W-box.r,y1:py(value),y2:py(value),stroke:"#fafafa","stroke-width":1},svg);
+      draw("text",{x:box.l-8,y:py(value)+4,"text-anchor":"end"},svg).textContent=label;
+    }
+    spec.xTicks.forEach(([value,label],i)=>{
+      const anchor=i===0?"start":i===spec.xTicks.length-1?"end":"middle";
+      draw("text",{x:px(value),y:H-6,"text-anchor":anchor},svg).textContent=label;
+    });
+    if (spec.diagonal) draw("line",{x1:px(x0),y1:py(y0),x2:px(x1),y2:py(y1),stroke:"#888888","stroke-width":1,"stroke-dasharray":"4 3"},svg);
+    const clip=draw("clipPath",{id:hostId+"-clip"},svg);
+    draw("rect",{x:box.l,y:box.t-4,width:W-box.l-box.r,height:H-box.t-box.b+8},clip);
+    const marks=draw("g",{"clip-path":"url(#"+hostId+"-clip)"},svg);
+    for (const s of spec.lines) {
+      draw("polyline",{fill:"none",stroke:inks[s.arm][0],"stroke-width":2,"stroke-linejoin":"round",points:s.points.map(([x,y])=>px(x).toFixed(1)+","+py(y).toFixed(1)).join(" ")},marks);
+      for (const [x,y,r] of s.dots) draw("circle",{cx:px(x).toFixed(1),cy:py(y).toFixed(1),r:r || 3,fill:inks[s.arm][1]},marks);
+    }
+    host.replaceChildren(svg);
+  }
+  // Average error after each turnover, in the order the turnovers were played.
+  function running(list, metric) {
+    const lines={detected:[],augmented:[]}, sum={detected:0,augmented:0};
+    list.forEach((r,i)=>{
+      for (const arm of Object.keys(lines)) {
+        const p=number(r["p_"+arm]), y=number(r.outcome);
+        sum[arm]+=metric==="log_loss" ? -Math.log(Math.max(y===1?p:1-p,1e-15)) : (p-y)**2;
+        lines[arm].push([i+1,sum[arm]/(i+1)]);
+      }
+    });
+    return lines;
+  }
+  function errorChart(hostId, list, metric, name) {
+    if (!list.length) {byId(hostId).textContent="No turnovers here have both forecasts and a verified outcome.";return;}
+    const lines=running(list,metric), n=list.length;
+    // The first few averages swing widely. Scale the axis to the settled part of the lines.
+    const from=Math.min(n-1,9), settled=[...lines.detected.slice(from),...lines.augmented.slice(from)].map(p=>p[1]);
+    let low=Math.min(...settled), high=Math.max(...settled);
+    const pad=(high-low)*.12 || .05; low=Math.max(0,low-pad); high+=pad;
+    const step=Math.max(1,Math.round((n-1-from)/11)), picks=[];
+    for (let i=from;i<n-1;i+=step) picks.push(i);
+    picks.push(n-1);
+    const end=arm=>lines[arm][n-1][1].toFixed(4);
+    plot(hostId,{height:220,x:[1,Math.max(2,n)],y:[low,high],
+      yTicks:[0,1,2,3,4].map(i=>low+(high-low)*i/4).map(v=>[v,v.toFixed(3)]),
+      xTicks:[[1,"First turnover"],[Math.max(2,n),n+(n===1?" turnover":" turnovers")]],
+      label:name+". Running average "+(metric==="log_loss"?"log loss":"Brier score")+" across "+n+" paired turnovers. Detected players only ends at "+end("detected")+". With estimated players ends at "+end("augmented")+".",
+      lines:Object.keys(lines).map(arm=>({arm,points:lines[arm],dots:[...new Set(picks)].map(i=>lines[arm][i])}))});
+  }
+  function showCharts() {
+    const metric=byId("metric").value, m=session.match;
+    byId("charts").hidden=!paired.length;
+    text("chart-note",paired.length?"Running average "+(metric==="log_loss"?"log loss":"Brier score")+" as each paired turnover is added in match order. Lower is better. Early values swing because few turnovers are counted.":"");
+    if (!paired.length) return;
+    errorChart("chart-all",paired,metric,"All paired turnovers");
+    const name=session.matchId && matches[session.matchId]?fixture(m):"Selected match";
+    text("chart-match-title",name);
+    errorChart("chart-match",paired.filter(r=>String(r.match_id)===session.matchId),metric,name);
+  }
+  function calibrationChart(cells) {
+    const most=Math.max(1,...cells.map(c=>Number(c.n) || 0));
+    const lines=["detected","augmented"].map(arm=>{
+      const points=cells.filter(c=>c.arm===arm && c.n>0 && Number.isFinite(number(c.mean)) && Number.isFinite(number(c.actual)))
+        .map(c=>[number(c.mean),number(c.actual),3+3*Math.sqrt(c.n/most)]).sort((a,b)=>a[0]-b[0]);
+      return {arm,points,dots:points};
+    });
+    byId("cal-figure").hidden=!lines.some(l=>l.points.length);
+    if (byId("cal-figure").hidden) return;
+    const ticks=[0,.2,.4,.6,.8,1].map(v=>[v,Math.round(100*v)+"%"]);
+    plot("cal-plot",{height:340,x:[0,1],y:[0,1],xTicks:ticks,yTicks:ticks,diagonal:true,lines,
+      label:"Average forecast on the horizontal axis against the actual regain rate on the vertical axis, for each forecast range. Larger points cover more turnovers. The table lists every value."});
   }
   const groups=results.groups || {};
   const all=groups.overall?.[0];
@@ -254,7 +354,7 @@
   function showScores() {
     const group=byId("group").value, metric=byId("metric").value;
     const groupRows=groups[group] || [];
-    const labels={overall:"Group",match:"Match",visibility:"Player visibility",coverage:"Camera coverage near the ball"};
+    const labels={overall:"Match",match:"Match",visibility:"Player visibility",coverage:"Camera coverage near the ball"};
     const records=groupRows.map(g=>{
       let label=String(g.label);
       if (group==="overall") label="All scored turnovers";
@@ -266,13 +366,13 @@
     });
     table("score-table","Paired forecasts by "+labels[group].toLowerCase(),
       [labels[group],"Paired turnovers","Regains","Location only","Detected players","With estimates","Change in error"],records,
-      "No turnovers have both forecasts and a verified outcome. Review the exclusions below.");
+      "No turnovers have both forecasts and a verified outcome. Review the exclusions below.","data-table",[5,6]);
+    showCharts();
     const notes=[];
     if (group==="visibility") notes.push("Share of players on the pitch with a detected position at the loss.");
     if (group==="coverage") {
       notes.push("Share of the pitch within "+meta.config.radius_m+" metres of the ball that the camera covered at the loss.");
-      const eligible=rows.filter(r=>r.paired_score_eligible===true || r.paired_score_eligible===1);
-      const known=eligible.filter(r=>Number.isFinite(number(r.local_coverage_fraction))).length;
+      const known=paired.filter(r=>Number.isFinite(number(r.local_coverage_fraction))).length;
       if (known < support) notes.push("Too few turnovers have a verified camera view near the ball. Use the player visibility breakdown.");
     }
     if (["visibility","coverage"].includes(group) && groupRows.some(g=>g.n>0 && g.n<support)) notes.push("Few turnovers in this group. Read its count alongside the score.");
@@ -282,17 +382,20 @@
   }
   const arms={location:"Location only",detected:"Detected players",augmented:"With estimates"};
   byId("metric").onchange=showScores;byId("group").onchange=showScores;showScores();
-  const eligible=rows.filter(r=>r.paired_score_eligible===true || r.paired_score_eligible===1);
+  const eligible=paired;
   const noPaired="No turnovers have both forecasts and a verified outcome. Review the exclusions below.";
   const noEstimates="No scored turnover has a usable estimated position at the loss. These matches cannot show what adding estimates changes.";
   const finding=!eligible.length?noPaired:eligible.every(r=>number(r.n_estimated)===0)?noEstimates:results.finding;
-  text("finding",finding || (all?.n+" paired turnovers."));
+  mark("finding",finding || (all?.n+" paired turnovers."),/\d+\.\d{4}/);
   const cal=(results.calibration || []).map(c=>[c.bin,arms[c.arm] || c.arm,percent(c.mean),percent(c.actual),c.n]);
-  table("calibration","Calibration by forecast range",["Forecast range","Player view","Average forecast","Actual regain rate","Turnovers"],cal,"No scored turnovers in this range.");
-  table("excluded","Excluded turnovers",["Reason","Turnovers"],Object.entries(results.exclusions||{}).map(([code,n])=>[reason(code),n]),"No turnovers were excluded.");
+  table("calibration","Calibration by forecast range",["Forecast range","Player view","Average forecast","Actual regain rate","Turnovers"],cal,"No scored turnovers in this range.","data-table narrow");
+  calibrationChart(results.calibration || []);
+  table("excluded","Excluded turnovers",["Reason","Turnovers"],Object.entries(results.exclusions||{}).map(([code,n])=>[reason(code),n]),"No turnovers were excluded.","excluded-table");
+  const left=Object.values(results.exclusions||{}).reduce((a,b)=>a+Number(b),0);
+  text("excluded-count",left+(left===1?" turnover":" turnovers"));
   const sens=results.sensitivity;
   if (sens?.status==="available") {
-    const m=matches[String(sens.validation_match)];
+    const m=matches[String(sens.validation_match)] || meta.sensitivity_match;
     const intro=document.createElement("p");
     intro.textContent="This check uses one development match. Both clubs were left out of model fitting and selection for this check.";
     byId("sensitivity").append(intro);
@@ -318,8 +421,9 @@
   const excludedMatches=meta.excluded_matches;
   if (excludedMatches) details.push(["Excluded matches",Object.keys(excludedMatches).length?Object.entries(excludedMatches).map(([id,why])=>id+" ("+(Array.isArray(why)?why.map(reason).join(", "):reason(why))+")").join(". "):"None"]);
   for (const [label,value] of details) {
-    const dt=document.createElement("dt"), dd=document.createElement("dd");
-    dt.textContent=label;dd.textContent=value;byId("run-fields").append(dt,dd);
+    const item=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
+    dt.className="run-item-label";dd.className="run-item-value";
+    dt.textContent=label;dd.textContent=value;item.append(dt,dd);byId("run-fields").append(item);
   }
   text("credit",meta.kind==="synthetic"?"Synthetic tracking data supplied with SecondBall.":meta.provider || "Tracking data supplied by SkillCorner.");
   byId("limits").hidden=meta.kind==="synthetic";
